@@ -8,6 +8,8 @@ WORK="$(mktemp -d "${TMPDIR:-/tmp}/agent-trash-tests.XXXXXXXX")" || exit 1
 [[ -n "$WORK" && -d "$WORK" ]] || exit 1
 # Keep inherited trash settings out of the put, restore and empty fixtures.
 unset AGENT_TRASH_DIR
+# Test each bundle against its own root, even inside a plugin session.
+unset AGENT_TRASH_GUARD_ROOT PLUGIN_ROOT CLAUDE_PLUGIN_ROOT
 export CLAUDE_TRASH_DIR="$WORK/trash"
 unset TRASH_GUARD_ALLOW
 PASS=0
