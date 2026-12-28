@@ -4,7 +4,12 @@ REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 HOOK="$REPO_DIR/hooks/trash_guard.py"
 CLI="$REPO_DIR/bin/agent-trash"
 LEGACY_CLI="$REPO_DIR/bin/claude-trash"
-WORK="$(mktemp -d)"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/agent-trash-tests.XXXXXXXX")" || exit 1
+[[ -n "$WORK" && -d "$WORK" ]] || exit 1
+# Keep inherited trash settings out of the put, restore and empty fixtures.
+unset AGENT_TRASH_DIR
+# Test each bundle against its own root, even inside a plugin session.
+unset AGENT_TRASH_GUARD_ROOT PLUGIN_ROOT CLAUDE_PLUGIN_ROOT
 export CLAUDE_TRASH_DIR="$WORK/trash"
 unset TRASH_GUARD_ALLOW
 PASS=0
@@ -41,6 +46,21 @@ bash_event() {
 gemini_event() {
   python3 -c 'import json,sys; print(json.dumps({"hook_event_name":"BeforeTool","tool_name":"run_shell_command","tool_input":{"command":sys.argv[1]}}))' "$1"
 }
+
+# The hook prefers an installed `agent-trash` on PATH over its bundled copy.
+# Bundled-CLI guidance tests run with every PATH entry that provides one
+# removed, so a developer's own install cannot change their result.
+# The same directory can also contain the only Python interpreter.
+HOOK_PYTHON="$(python3 -c 'import sys; print(sys.executable)')" || exit 1
+PATH_WITHOUT_AGENT_TRASH="$(python3 - <<'PY'
+import os
+entries = os.environ.get("PATH", "").split(os.pathsep)
+print(os.pathsep.join(
+    entry for entry in entries
+    if not os.access(os.path.join(entry or ".", "agent-trash"), os.X_OK)
+))
+PY
+)"
 
 # --- hook: blocks delete commands ---
 check "hook blocks rm"              2 "$(hook_exit "$(bash_event 'rm -rf build')")"
@@ -315,10 +335,23 @@ check "Cursor hook uses canonical detector and blocks unsafe input" 0 "$?"
 
 PLUGIN_ERR="$({
   printf '%s' "$(bash_event 'rm -rf build')" |
-    CLAUDE_PLUGIN_ROOT="$REPO_DIR" python3 "$HOOK" 2>&1 >/dev/null
+    PATH="$PATH_WITHOUT_AGENT_TRASH" CLAUDE_PLUGIN_ROOT="$REPO_DIR" \
+      "$HOOK_PYTHON" "$HOOK" 2>&1 >/dev/null
 } || true)"
 printf '%s' "$PLUGIN_ERR" | grep -Fq "\"$REPO_DIR/bin/agent-trash\" put <path...>"
 check "plugin guidance uses bundled CLI" 0 "$?"
+
+FAKE_INSTALL="$WORK/installed-agent-trash"
+mkdir -p "$FAKE_INSTALL"
+printf '#!/bin/sh\nexit 0\n' > "$FAKE_INSTALL/agent-trash"
+chmod +x "$FAKE_INSTALL/agent-trash"
+INSTALLED_ERR="$({
+  printf '%s' "$(bash_event 'rm -rf build')" |
+    PATH="$FAKE_INSTALL:$PATH_WITHOUT_AGENT_TRASH" CLAUDE_PLUGIN_ROOT="$REPO_DIR" \
+      "$HOOK_PYTHON" "$HOOK" 2>&1 >/dev/null
+} || true)"
+printf '%s' "$INSTALLED_ERR" | grep -Fxq "  agent-trash put <path...>"
+check "installed CLI on PATH takes precedence in guidance" 0 "$?"
 
 PACKAGE_WITH_SPACES="$WORK/Claude package space"
 cp -R "$REPO_DIR/integrations/claude" "$PACKAGE_WITH_SPACES"
@@ -331,7 +364,8 @@ PY
 SPACE_ERR="$({
   printf '%s' "$(bash_event 'rm -rf build')" |
     env -u CLAUDE_PLUGIN_ROOT -u PLUGIN_ROOT -u AGENT_TRASH_GUARD_ROOT \
-      python3 "$PACKAGE_WITH_SPACES/hooks/trash_guard.py" 2>&1 >/dev/null
+      PATH="$PATH_WITHOUT_AGENT_TRASH" \
+      "$HOOK_PYTHON" "$PACKAGE_WITH_SPACES/hooks/trash_guard.py" 2>&1 >/dev/null
 } || true)"
 printf '%s' "$SPACE_ERR" | grep -Fq "\"$PACKAGE_REALPATH/bin/agent-trash\" put <path...>"
 check "self-contained package guidance survives spaces" 0 "$?"
