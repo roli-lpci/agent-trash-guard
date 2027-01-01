@@ -90,7 +90,7 @@ workflow but cannot intercept shell commands.
 
 | Host | Install | Read back |
 | --- | --- | --- |
-| Claude Code | `claude plugin marketplace add hermes-labs-ai/agent-trash-guard && claude plugin install agent-trash-guard@hermes-labs` | `claude plugin list` |
+| Claude Code | `claude plugin marketplace add hermes-labs-ai/plugins && claude plugin install agent-trash-guard@hermes-labs` | `claude plugin list` |
 | Codex CLI | `codex plugin marketplace add hermes-labs-ai/agent-trash-guard && codex plugin add agent-trash-guard@hermes-labs` | `codex plugin list`, then trust the hook with `/hooks` |
 | Cursor | Clone the repository, then copy `integrations/cursor/` to `~/.cursor/plugins/local/agent-trash-guard/` | Restart Cursor; inspect Customize → Plugins and test a disposable delete |
 | Gemini CLI | `gemini extensions install https://github.com/hermes-labs-ai/agent-trash-guard --ref main` | `gemini skills list` |
@@ -98,9 +98,36 @@ workflow but cannot intercept shell commands.
 | Pi | `pi install git:github.com/hermes-labs-ai/agent-trash-guard@main` | `pi list`, then test a disposable delete in Pi's Bash tool |
 | skills.sh (skill only) | `npx skills add https://github.com/hermes-labs-ai/agent-trash-guard --skill agent-trash-guard` | `npx skills list` |
 
+The Codex plugin is in this repository's own marketplace, not in the shared catalog.
+
 The skill teaches an agent to use `agent-trash put`, `list`, and `restore`
 and states the guard's limits. A skills.sh install copies only the skill; it
 installs no hook and no CLI.
+
+#### If you added `hermes-labs` from another repository
+
+Claude Code accepts the name `hermes-labs` from one address. If adding the
+marketplace fails with `Cannot add marketplace "hermes-labs"`, close your Claude
+Code sessions and do both steps, one right after the other:
+
+1. In `~/.claude/settings.json`, find `hermes-labs` under
+   `extraKnownMarketplaces`. Note the old `source`, then replace all of it with
+   `{ "source": "github", "repo": "hermes-labs-ai/plugins" }`.
+2. Run `claude plugin marketplace add hermes-labs-ai/plugins`.
+
+If you do not have the plugin yet, also run
+`claude plugin install agent-trash-guard@hermes-labs`.
+
+**Between the two steps your `hermes-labs` plugins do not load, so deletes are not
+blocked.** After step 2 succeeds, an installed `agent-trash-guard` blocks again
+without a new install. `claude plugin list` should show it as enabled. A note there
+about marketplace changes that are not applied is harmless for 0.1.4.
+
+If step 2 fails, put the old `source` back before you open Claude Code again.
+Before you go on working, make an empty file `guard-check.txt` and ask Claude Code to
+run `rm guard-check.txt`. The command must be blocked and the file must still be there.
+
+Do not remove the marketplace in Claude Code for this. That uninstalls its plugins.
 
 ### First safe check
 

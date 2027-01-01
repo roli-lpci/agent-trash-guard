@@ -23,7 +23,7 @@ Use this repo when you need to:
 
 ## Install
 
-- Claude Code: `claude plugin marketplace add hermes-labs-ai/agent-trash-guard && claude plugin install agent-trash-guard@hermes-labs` — the plugin is also listed in the org-wide marketplace `hermes-labs-ai/claude-plugins` as `claude-trash-guard`, for discovery alongside other Hermes Labs Claude Code plugins.
+- Claude Code: `claude plugin marketplace add hermes-labs-ai/plugins && claude plugin install agent-trash-guard@hermes-labs` — the same marketplace also lists `claude-trash-guard`, which has the guard without the skill. Install one of the two.
 - Codex CLI: `codex plugin marketplace add hermes-labs-ai/agent-trash-guard && codex plugin add agent-trash-guard@hermes-labs`
 - Gemini CLI: `gemini extensions install https://github.com/hermes-labs-ai/agent-trash-guard --ref main`
 - Skill only (any host that reads skills.sh): `npx skills add https://github.com/hermes-labs-ai/agent-trash-guard --skill agent-trash-guard`
